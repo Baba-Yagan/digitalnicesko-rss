@@ -4,20 +4,29 @@
 import json
 import re
 import sys
-import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from email.utils import formatdate, format_datetime
 from html import escape
+
+from curl_cffi import requests as curl_requests
 
 URL = "https://digitalnicesko.gov.cz/aktuality"
 RSS_PATH = "aktuality.rss"
 
 
 def fetch_html(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "aktuality2rss/1.0"})
-    with urllib.request.urlopen(req) as resp:
-        return resp.read().decode("utf-8")
+    # Vercel's security checkpoint challenges non-browser TLS fingerprints,
+    # so impersonate Chrome when fetching the page.
+    resp = curl_requests.get(
+        url,
+        impersonate="chrome",
+        headers={"Accept-Language": "cs-CZ,cs;q=0.9,en;q=0.8"},
+        timeout=30,
+    )
+    if resp.status_code != 200:
+        raise RuntimeError(f"Failed to fetch {url}: HTTP {resp.status_code}")
+    return resp.content.decode("utf-8")
 
 
 def extract_articles(html):
